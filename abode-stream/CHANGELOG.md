@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.2
+
+- Make each stream available under both its Home Assistant entity name and its Abode name, so dashboards
+  keep working whichever one they use
+- Match the iota camera to its Home Assistant entity
+
 ## 1.4.1
 
 - Fix all streams failing with `unexpected end of JSON input`, by pinning `go2rtc` to 1.9.14

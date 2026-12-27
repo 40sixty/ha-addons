@@ -18,6 +18,6 @@ log:
     webrtc: trace
 
 streams:
-{%- for cam in cameras: %}
-    {{ cam['slug'] }}: echo:python3 {{ stream_path }} {{ abode_conf }} {{ cam['id'] }}
+{%- for name, cam_id in streams.items(): %}
+    {{ name | tojson }}: echo:python3 {{ stream_path }} {{ abode_conf }} {{ cam_id }}
 {%- endfor %}

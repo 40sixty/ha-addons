@@ -1,5 +1,5 @@
 name: Abode Stream
-version: 1.4.1
+version: 1.4.2
 image: "ghcr.io/40sixty/{arch}-addon-abode-stream"
 slug: abode-stream
 description: Provides streaming video from Abode security cameras

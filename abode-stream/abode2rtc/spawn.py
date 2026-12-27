@@ -17,32 +17,13 @@ import go2rtc
 from hass import HassApiClient
 from abode import AbodeApiClient, AbodeError
 from config import ConfigParser
+from names import stream_names
 import const
 
 
-def _cam_slug(cam_name: str, cam_id: str) -> str:
-    if have_hass and has_abode:
-        log.debug(f"Looking for a camera in Home Assistant that matches id {cam_id}")
-        for cam in hass_cameras:
-            if 'device_id' in cam['attributes']:
-                log.debug(f"Comparing {cam_id} to {cam['attributes']['device_id']}")
-            if 'device_id' in cam['attributes'] and cam['attributes']['device_id'] == cam_id:
-                entity_id = cam['entity_id'].replace('camera.', '')
-                log.debug(f"Found camera in Home Assistant, go2rtc slug will be {entity_id}")
-                return entity_id
-        log.warning(f"Camera {cam_id} ({cam_name!r}) not found in Home Assistant, falling back to name-based slug")
-    slug = cam_name.lower().replace(' ', '_')
-    log.debug(f"go2rtc slug will be {slug}")
-    return slug
-
-
-def add_slugs(cameras) -> None:
-    for cam in cameras:
-        cam['slug'] = _cam_slug(cam['name'], cam['id'])
-
-
 def write_go2rtc_config(cameras) -> str:
-    add_slugs(cameras)
+    streams = stream_names(cameras, hass_cameras)
+    log.info(f"Stream names: {', '.join(streams)}")
     my_dir = os.path.dirname(__file__)
     template_path = os.path.join(my_dir, 'go2rtc.yaml.j2')
     template = Template(open(template_path).read())
@@ -51,7 +32,7 @@ def write_go2rtc_config(cameras) -> str:
     with open(yaml_path, 'w') as f:
         log.info(f"Writing go2rtc configuration to {yaml_path}")
         f.write(template.render(
-            cameras=cameras, ports=ports, abode_conf=abode_conf, stream_path=stream_path
+            streams=streams, ports=ports, abode_conf=abode_conf, stream_path=stream_path
         ))
     return yaml_path
 
