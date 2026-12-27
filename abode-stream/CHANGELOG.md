@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- Fix all streams failing with `unexpected end of JSON input`, by pinning `go2rtc` to 1.9.14
+
 ## 1.4.0
 
 - Fix a sign-in email being sent when opening a stream: the Abode session is now renewed in the background,

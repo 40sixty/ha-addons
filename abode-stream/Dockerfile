@@ -1,4 +1,5 @@
-FROM alexxit/go2rtc
+# Pinned: 1.11.0 cannot play Kinesis streams (https://github.com/AlexxIT/go2rtc/issues/2919)
+FROM alexxit/go2rtc:1.9.14
 
 WORKDIR /app
 COPY requirements.txt ./
