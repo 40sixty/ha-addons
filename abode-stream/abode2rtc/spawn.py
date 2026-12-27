@@ -3,7 +3,11 @@
 import os
 import re
 import subprocess
+import sys
 import tempfile
+import threading
+import time
+from logging import INFO, WARNING, ERROR
 
 from requests.exceptions import ConnectionError
 from jinja2 import Template
@@ -11,7 +15,7 @@ from jinja2 import Template
 from logger import log, go2rtc_log, DEBUG
 import go2rtc
 from hass import HassApiClient
-from abode import AbodeApiClient
+from abode import AbodeApiClient, AbodeError
 from config import ConfigParser
 import const
 
@@ -52,38 +56,39 @@ def write_go2rtc_config(cameras) -> str:
     return yaml_path
 
 
-def run_go2rtc(bin_path, config_path):
+def run_go2rtc(bin_path, config_path) -> int:
     log.info("Starting go2rtc...")
     p = subprocess.Popen([bin_path, '-config', config_path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
-    while not p.poll():
-        buf = ""
-        for line in p.stdout:
-            line: str = line.decode('utf-8').strip()
-            if not line:
-                continue
-            line = ansi_escape.sub('', line)
-            if line[0].isdigit() and buf:
-                try:
-                    _, severity, message = buf.split(' ', maxsplit=2)
-                    if severity == 'ERR':
-                        go2rtc_log.error(message)
-                    elif severity == 'WRN':
-                        go2rtc_log.warning(message)
-                    elif severity == 'INF':
-                        go2rtc_log.info(message)
-                    elif severity == 'DBG' or severity == 'TRC':
-                        go2rtc_log.debug(message)
-                    else:
-                        go2rtc_log.info(buf)
-                except ValueError:
-                    go2rtc_log.info(buf)
-                buf = ""
-            buf += line
-    if p.returncode:
-        log.warning(f"Exit code from go2rtc is {p.returncode}")
-    else:
-        log.info("go2rtc exited normally")
+    log_line = re.compile(r'[\d:.]+ (TRC|DBG|INF|WRN|ERR|FTL|PNC) (.*)')
+    levels = {'TRC': DEBUG, 'DBG': DEBUG, 'INF': INFO, 'WRN': WARNING}
+    level = INFO
+    for line in p.stdout:
+        line = ansi_escape.sub('', line.decode('utf-8', errors='replace')).strip()
+        if not line:
+            continue
+        match = log_line.match(line)
+        if match:
+            level = levels.get(match[1], ERROR)
+            line = match[2]
+        # Lines without a severity continue the previous message
+        go2rtc_log.log(level, line)
+    code = p.wait()
+    log.warning(f"go2rtc exited with code {code}")
+    return code
+
+
+def connect_to_abode() -> AbodeApiClient:
+    """Waits for Abode instead of exiting, since restarting in a loop gets the account locked out."""
+    while True:
+        try:
+            client = AbodeApiClient(const.SESSION_PATH, config.abode_username, config.abode_password,
+                                    config.locale or const.DEFAULT_LOCALE)
+            client.save_cameras()
+            return client
+        except AbodeError as exc:
+            log.error(f"{exc}. Trying again in {const.KEEP_ALIVE_INTERVAL // 60} minutes")
+            time.sleep(const.KEEP_ALIVE_INTERVAL)
 
 
 config = ConfigParser()
@@ -92,8 +97,9 @@ if config.debug:
     go2rtc_log.setLevel(DEBUG)
 
 
-abode = AbodeApiClient(username=config.abode_username, password=config.abode_password, locale=config.locale)
-abode_conf = abode.save()
+abode = connect_to_abode()
+abode_conf = const.SESSION_PATH
+threading.Thread(target=abode.keep_alive, daemon=True).start()
 
 have_hass = False
 has_abode = False
@@ -122,4 +128,4 @@ if not (have_hass and has_abode):
 
 go2rtc_conf = write_go2rtc_config(abode.cameras)
 go2rtc_path = go2rtc.find_or_download()
-run_go2rtc(go2rtc_path, go2rtc_conf)
+sys.exit(run_go2rtc(go2rtc_path, go2rtc_conf))

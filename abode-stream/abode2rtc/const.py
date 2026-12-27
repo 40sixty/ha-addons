@@ -14,4 +14,10 @@ DEFAULT_PORTS = {
     'webrtc': 8555
 }
 
-TOKEN_REFRESH_INTERVAL = 3000  # every 50 minutes
+SESSION_PATH = '/data/abode_session.json'  # /data survives restarts and updates
+
+REQUEST_TIMEOUT = 10
+TOKEN_REFRESH_INTERVAL = 3000  # tokens last an hour, renew after 50 minutes
+KEEP_ALIVE_INTERVAL = 300      # how often to check whether a renewal is due
+LOGIN_INTERVAL = 900           # never log in more often than this, even if logins fail
+FORCED_LOGIN_INTERVAL = 21600  # same, when the session renews fine but requests are still refused

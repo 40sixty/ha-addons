@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- Fix a sign-in email being sent when opening a stream: the Abode session is now renewed in the background,
+  kept across restarts, and always uses the same device ID
+- Limit how often the add-on logs in, so failures can't get the Abode account locked out
+- Log the reason a stream failed, which go2rtc shows only as `exit status 1`
+- Show go2rtc log messages immediately instead of one message late
+
 ## 1.3.1
 
 - Fix streams failing after session tokens expire — now re-authenticates automatically on failure

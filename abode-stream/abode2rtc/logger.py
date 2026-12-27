@@ -12,3 +12,11 @@ log.addHandler(handler)
 go2rtc_log: Logger = getLogger('go2rtc')
 go2rtc_log.setLevel(INFO)
 go2rtc_log.addHandler(handler)
+
+
+def log_to_container() -> None:
+    """Sends logs to the add-on log, by way of PID 1, rather than to our own stderr."""
+    try:
+        handler.setStream(open('/proc/1/fd/2', 'w'))
+    except OSError:
+        pass
